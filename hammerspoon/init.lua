@@ -2,11 +2,11 @@ require('hs.ipc')
 
 local log = hs.logger.new('init.lua', 'debug')
 
-local homebrewPath = os.getenv('HOME') .. '/homebrew'
-local homebrewPathStats = hs.fs.attributes(homebrewPath)
+local homebrew_path = os.getenv('HOME') .. '/homebrew'
+local homebrew_path_stats = hs.fs.attributes(homebrew_path)
 
-if homebrewPathStats ~= nil and homebrewPathStats.mode == 'directory' then
-  hs.ipc.cliInstall(homebrewPath)
+if homebrew_path_stats ~= nil and homebrew_path_stats.mode == 'directory' then
+  hs.ipc.cliInstall(homebrew_path)
 else
   hs.ipc.cliInstall()
 end
@@ -50,5 +50,5 @@ require('keyboard.hyper')
 require('keyboard.windows')
 
 hs.notify
-  .new({ title = 'Hammerspoon', informativeText = 'Ready to rock 🤘' })
-  :send()
+    .new({ title = 'Hammerspoon', informativeText = 'Ready to rock 🤘' })
+    :send()

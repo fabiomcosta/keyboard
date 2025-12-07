@@ -1,9 +1,3 @@
-local status, hyperModeAppMappings = pcall(require, 'keyboard.hyper-apps')
-
-if not status then
-  hyperModeAppMappings = require('keyboard.hyper-apps-defaults')
-end
-
 -- local function dump(o)
 --   if type(o) == 'table' then
 --     local s = '{ '
@@ -17,71 +11,92 @@ end
 --   end
 -- end
 
-local function tableLength(t)
+local function table_length(t)
   local count = 0
-  for _ in pairs(t) do count = count + 1 end
+  for _ in pairs(t) do
+    count = count + 1
+  end
   return count
 end
 
-local function tableFindIndex(t, fn)
+local function table_find_index(t, fn)
   for i, item in ipairs(t) do
-    if (fn(item, i)) then
+    if fn(item, i) then
       return i
     end
   end
   return nil
 end
 
-local function tableFilter(t, filterIter)
+local function table_filter(t, filterIter)
   local out = {}
   for k, v in pairs(t) do
-    if filterIter(v, k, t) then out[k] = v end
+    if filterIter(v, k, t) then
+      out[k] = v
+    end
   end
   return out
 end
 
-local openApplication = function(appId)
-  if (type(appId) ~= 'string') then
-    hs.logger.new('hyper'):e('Invalid application id ', appId)
+-- A bit of a cumbersome method that receives a list-like table with
+-- application names/ids and will open the first installed one.
+-- If the currently focused window for this app is the frontmost one, the
+-- app instance is returned so that we can attempt to focus other open windows
+-- of this app, in case there is any.
+-- When nil is returned it means that nothign else should be attempted.
+local attempt_to_open_first_valid_app = function(app_ids)
+  for _, app_id in ipairs(app_ids) do
+    if type(app_id) ~= 'string' then
+      hs.logger.new('hyper'):e('Invalid application id ', app_id)
+      return
+    end
+    local app = hs.application.get(app_id)
+    -- If the app is running and isFrontMost, we want to cycle through any other
+    -- open window of this same app, so we return the app.
+    if app ~= nil and app:isFrontmost() then
+      return app
+    end
+    if app == nil or not app:isFrontmost() then
+      -- Attempt to open the app
+      app = hs.application.open(app_id, 0, true)
+      -- If the app is not installed (couldn't be opened), `open` returns nil.
+      -- If that's case we want to try the next app_id.
+      if app ~= nil then
+        return
+      end
+    end
+  end
+end
+
+local open_application = function(...)
+  local app_ids = { ... }
+
+  local app = attempt_to_open_first_valid_app(app_ids)
+  if app == nil then
     return
   end
 
-  local application = hs.application.get(appId)
-
-  -- First time we try to either open or focus on this application
-  if application == nil or not application:isFrontmost() then
-    hs.application.open(appId)
-    return
-  end
-
-  local allWindows = tableFilter(application:allWindows(), function(window)
+  local all_windows = table_filter(app:allWindows(), function(window)
     return not window:isMinimized()
   end)
-  table.sort(allWindows, function(a, b) return a:id() < b:id() end)
+  table.sort(all_windows, function(a, b)
+    return a:id() < b:id()
+  end)
 
-  local windowsLength = tableLength(allWindows)
+  local windows_length = table_length(all_windows)
 
   -- If there are more than 1 windows for this application we try to focus
   -- the window on the next index.
-  if (windowsLength > 1) then
-    local focusedWindow = application:focusedWindow()
-    local focusedIndex = tableFindIndex(
-      allWindows,
-      function(window) return window == focusedWindow end
-    ) or 0
-    local nextIndex = (focusedIndex % windowsLength) + 1
-    allWindows[nextIndex]:focus()
+  if windows_length > 1 then
+    local focused_window = app:focusedWindow()
+    local focused_index = table_find_index(all_windows, function(window)
+      return window == focused_window
+    end) or 0
+    local next_index = (focused_index % windows_length) + 1
+    all_windows[next_index]:focus()
   end
 end
 
-for _, mapping in ipairs(hyperModeAppMappings) do
-  local key = mapping[1]
-  local appId = mapping[2]
-  hs.hotkey.bind({ 'shift', 'ctrl', 'alt', 'cmd' }, key, function()
-    openApplication(appId)
-  end)
-end
-
 return {
-  openApplication = openApplication
+  open_application = open_application,
 }
