@@ -57,11 +57,12 @@ local attempt_to_open_first_valid_app = function(app_ids)
       return app
     end
     if app == nil or not app:isFrontmost() then
-      -- Attempt to open the app
-      app = hs.application.open(app_id, 0, true)
-      -- If the app is not installed (couldn't be opened), `open` returns nil.
-      -- If that's case we want to try the next app_id.
-      if app ~= nil then
+      -- Attempt to open the app. `launchOrFocus` returns true if the app exists
+      -- (and was launched/focused) and false if it couldn't be found.
+      -- Unlike `hs.application.open(id, 0)`, it doesn't return nil just because
+      -- the app hasn't finished launching, which made us open the next app too.
+      -- If it's not installed we want to try the next app_id.
+      if hs.application.launchOrFocus(app_id) then
         return
       end
     end
